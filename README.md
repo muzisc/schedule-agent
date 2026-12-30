@@ -4,65 +4,110 @@
 
 系统面向高校学生，把课表、固定日程、任务截止时间和跨校区通勤放在一起考虑。用户输入目标后，系统可以回答问题、追问缺失信息，或生成带理由的计划草稿。**用户确认后，安排才会进入正式日历。**
 
-## 技术栈
+## 首次运行
 
-- 后端：FastAPI · SQLAlchemy 2.0（同步）· SQLite（默认）或 MySQL 8 · JWT · APScheduler
-- Agent：LangGraph（StateGraph + 条件边）· 离线 mock（默认）或 OpenAI 兼容服务 · Pydantic 结构化输出
-- 检索：字符 n-gram TF-IDF + 余弦相似度（零依赖、离线可用）
-- 前端：Vue 3 · Vite · Element Plus · Pinia · 自绘周视图 · fetch 流式解析 SSE
+### 1. 先将 `backend/.env.example` 复制为 `backend/.env`
 
-## Windows 快速启动
+在 `backend` 文件夹中复制一份 [`.env.example`](backend/.env.example)，将副本命名为 **`.env`**，保留原模板。**如果已有 `.env`，直接编辑现有文件，不要覆盖。** 注意文件名末尾不能有 `.txt`。
 
-本文件位于 `schedule-agent_3` 目录。安装和启动脚本位于上一级目录。完整解压后再运行，保留下面的目录结构。
-
-```text
-智航日程_schedule-agent/
-├── 请先阅读.txt
-├── 首次安装.cmd
-├── 启动智航日程.cmd
-└── schedule-agent_3/
-    ├── README.md
-    ├── backend/
-    ├── frontend/
-    └── docs/
-```
-
-### 新电脑或第一次解压
-
-1. 准备 Python 3.12 和 Node.js 22 或 24（含 npm）。将完整项目解压到可写目录。
-2. 联网双击 [启动智航日程.cmd](../启动智航日程.cmd)。首次运行时会自动调用 [首次安装.cmd](../首次安装.cmd)，安装依赖并创建本地配置和演示数据库。
-3. 出现 `Setup complete` 后等待服务启动，浏览器会自动打开 [智航日程](http://127.0.0.1:5173/)。也可以提前单独运行安装脚本。
-4. 演示账号为 `demo`，密码为 `123456`。首次安装默认使用 SQLite 和离线 `mock`，无需另装 MySQL 或申请模型密钥。
-
-### 已经安装过
-
-直接双击 **启动智航日程.cmd**。使用期间保留启动窗口，结束时回到该窗口按回车。只关浏览器不会停止服务。
-
-| 本机地址 | 用途 |
-|---|---|
-| [前端首页](http://127.0.0.1:5173/) | 登录和操作系统 |
-| [接口文档](http://127.0.0.1:8000/docs) | 查看 FastAPI 提供的接口和参数 |
-| [后端健康检查](http://127.0.0.1:8000/api/health) | 判断后端是否正常响应 |
-
-## 启动失败时怎么查
-
-| 窗口提示或现象 | 处理方法 |
-|---|---|
-| 提示缺少 `backend/dev.db` | 如有历史数据，请优先从备份恢复。全新目录可运行“首次安装.cmd”初始化。 |
-| 已有 `dev.db`，但丢失了 `.env` | 先备份数据库并找回原配置。安装脚本会在这种情况下停止，避免把已有数据库当成全新环境。不要删除数据库或用示例配置直接覆盖原设置。 |
-| 找不到 Python、Node.js 或 Vite | 在 PowerShell 中分别运行 `py -3.12 -V`、`node -v` 和 `npm.cmd -v`，确认版本和安装情况。新解压目录需等首次安装完整结束。 |
-| 端口 8000 或 5173 已被占用 | 先尝试打开首页。若已有一份项目在运行，可直接使用，或回到旧启动窗口按回车停止后再启动。 |
-| 浏览器没有自动打开 | 等窗口显示访问地址后手动打开前端首页。若仍无法连接，检查后端健康地址和窗口中最先出现的错误。 |
-
-**数据保护**　`init_db.py --reset` 会删除已有表并重新建表，会清空原有数据。正常安装、启动和排查故障都不需要这个参数。分享项目时请排除 `.env`、本地数据库、密钥、虚拟环境和依赖缓存。
-
-## 在终端中启动
-
-在本文件所在目录打开 PowerShell，运行以下命令。加上 `--no-browser` 可关闭自动打开浏览器的行为。
+也可以在本文件所在的 `schedule-agent` 目录打开 PowerShell（终端一），执行以下命令。已有 `.env` 时会自动跳过复制。
 
 ```powershell
-& "..\启动智航日程.cmd"
+cd backend
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
+
+打开 `backend/.env`。模板预选了 MySQL 和在线模型。如果要用 SQLite 和离线模式演示，请将原有的 `DATABASE_URL` 和 `LLM_MODE` 两行改为以下内容，确保每项只有一行生效。
+
+```dotenv
+DATABASE_URL=sqlite:///./dev.db
+LLM_MODE=mock
+```
+
+- **使用 MySQL** 时，先启动 MySQL 服务，按模板填写 `DATABASE_URL` 中的用户名、密码、主机、端口和数据库名。切换数据库不会自动迁移已有数据。
+- **使用 DeepSeek** 时，按下文“接入 DeepSeek 真实模型”配置。SQLite 和 MySQL 都可以配合真实模型使用。
+
+### 2. 安装依赖、初始化数据库并启动后端（终端一）
+
+准备 **Python 3.11 及以上版本** 和 **Node.js（含 npm，推荐 22 或 24）**。保存 `.env` 后，在终端一的 `backend` 目录执行以下命令。如果上一步是手动复制文件，请先在项目根目录打开 PowerShell 并执行 `cd backend`。
+
+```powershell
+pip install -r requirements.txt -r requirements-dev.txt
+python scripts/init_db.py
+uvicorn app.main:app --reload --port 8000
+```
+
+初始化会创建数据表并导入演示账号、课程、班车和待办。**不要在日常启动时使用 `--reset`**，它会删除原有数据表再重建。若已有数据库仅需更新班车时刻和《校区通勤指南》，可在 `backend` 目录单独运行 `python scripts/refresh_transit_data.py`，无需重建数据库。
+
+- [接口文档](http://127.0.0.1:8000/docs)
+- [健康检查](http://127.0.0.1:8000/api/health) 返回结果中包含 `"status":"up"` 即表示后端已启动。
+
+### 3. 启动前端（终端二）
+
+保持后端运行，在项目根目录（本文件所在目录）打开第二个终端，执行以下命令。
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+打开 [智航日程](http://127.0.0.1:5173/)，使用演示账号登录。
+
+```text
+用户名：demo
+密码：123456
+```
+
+## 接入 DeepSeek 真实模型（可选）
+
+在 [DeepSeek 开放平台](https://platform.deepseek.com/api_keys) 创建 API Key。打开 `backend/.env`，保留原有数据库配置，按 [DeepSeek 官方调用示例](https://api-docs.deepseek.com/zh-cn/) 更新以下三项。
+
+```dotenv
+LLM_MODE=openai
+LLM_BASE_URL=https://api.deepseek.com
+LLM_MODEL=deepseek-flash
+```
+
+再从以下两种方式中选择一种保存密钥。项目优先读取 `LLM_API_KEY`，其值为空时才读取操作系统中的 `DEEPSEEK_API_KEY`。
+
+### 方式一：设置 Windows 用户变量（推荐）
+
+1. 在 `backend/.env` 中保留空值 `LLM_API_KEY=`。
+2. 在 Windows 开始菜单搜索并打开“编辑账户的环境变量”，在上方的“用户变量”区域点击“新建”。若变量已存在，选择“编辑”。
+3. 变量名填写 `DEEPSEEK_API_KEY`，变量值粘贴自己的 API Key，点击“确定”保存。
+4. 关闭旧终端并重新打开。若使用 VS Code 内置终端，请重启 VS Code，让新进程读取用户变量。
+
+### 方式二：写入本地 `backend/.env`
+
+将文件中的 `LLM_API_KEY` 改为自己的密钥。请替换下方示例值，不要将真实密钥写入 `.env.example` 或随项目提交。
+
+```dotenv
+LLM_API_KEY=替换为自己的DeepSeek密钥
+```
+
+### 检查配置是否生效
+
+启动或重启后端，登录后打开“设置”，确认“当前模式”为“真实模型”、Key 显示“已配置”，并关闭“强制离线”。在“智能规划”中生成一次计划，再到“运行记录”查看该次请求的模式和执行步骤。“已配置”仅表示程序读到了密钥，密钥是否有效还需通过实际请求验证。
+
+在线调用会向模型服务发送相关输入，可能产生费用。要恢复离线演示，将 `LLM_MODE` 改回 `mock` 并重启后端即可。
+
+## 再次启动与停止
+
+依赖和数据库准备好后，后续只需在两个终端分别进入对应目录并启动服务。停止时，在两个终端中分别按 `Ctrl+C`。
+
+| 终端 | 进入目录 | 启动命令 |
+|---|---|---|
+| 后端 | `cd backend` | `uvicorn app.main:app --reload --port 8000` |
+| 前端 | `cd frontend` | `npm run dev` |
+
+## 常见问题
+
+- **安装依赖时提示 GBK 解码错误**。在当前 PowerShell 窗口执行 `$env:PYTHONUTF8 = "1"`，再重新运行安装命令。
+- **PowerShell 提示禁止运行 npm.ps1**。可改用 Windows 命令提示符（CMD）执行前端命令。
+- **后端尝试连接 MySQL**。未配置 `DATABASE_URL` 时，程序会尝试连接 MySQL。使用 SQLite 时，检查文件名是否为 `backend/.env`、是否误存为 `.env.txt`，以及系统环境变量中是否已有同名配置。
+- **端口占用或页面无法请求接口**。前端将 `/api` 请求转发到 `127.0.0.1:8000`。检查后端健康地址，确认旧版本已停止，并按前端终端显示的地址访问页面。
+- **设置了密钥仍显示离线**。检查 `LLM_MODE=openai` 和“强制离线”开关。使用 Windows 用户变量时，请确认变量名为 `DEEPSEEK_API_KEY`，再从新打开的终端启动后端。
 
 ## 三个演示场景
 
@@ -71,6 +116,13 @@
 1. **固定考试与校车**　在“智能规划”输入“下周二15:30从将军路去天目湖考试”。若已有冲突或无车，先查看提示。条件允许时系统追问时长，选“90 分钟”后核对去程和考试。点“一起加入日历”会正式保存这组安排。返程提示只供参考，班次来自随包数据，不提供实时余票或订票服务。
 2. **长任务和反馈重排**　选 7 天，输入“写课设报告，预计4小时，每天最多2小时”。观察总工作量和每日分布。点“提意见重排”，输入“这次每天最多1小时”，点“提交并记住”。比较两版草稿。反馈会单独保存，只想预览时可放弃新草稿。
 3. **时间不足**　把规划范围改成 1 天，再输入原来的 4 小时任务和每天 2 小时上限。核对已排入和未排入的分钟数。打开“运行记录”查看执行步骤和使用的模式。
+
+## 技术栈
+
+- 后端：FastAPI · SQLAlchemy 2.0（同步）· SQLite（本地演示）或 MySQL 8 · JWT · APScheduler
+- Agent：LangGraph（StateGraph + 条件边）· 离线 mock 或 OpenAI 兼容服务 · Pydantic 结构化输出
+- 检索：字符 n-gram TF-IDF + 余弦相似度（零依赖、离线可用）
+- 前端：Vue 3 · Vite · Element Plus · Pinia · 自绘周视图 · fetch 流式解析 SSE
 
 ## 系统如何处理请求
 
@@ -129,28 +181,27 @@ router 判断意图
 
 ## 开发和测试
 
-以下 PowerShell 命令从本文件所在的 `schedule-agent_3` 目录执行，需先完成安装。后端测试使用 [测试配置](backend/tests/conftest.py) 创建临时 SQLite 数据库，并强制使用离线模式。
+以下 PowerShell 命令从本文件所在的项目根目录执行，需先安装前后端运行依赖。后端测试使用 [测试配置](backend/tests/conftest.py) 创建临时 SQLite 数据库，并强制使用离线模式。
 
 ```powershell
 # 后端测试和语句覆盖率
 Push-Location .\backend
-.\.venv\Scripts\python.exe -X utf8 -m pytest -o addopts= -q --cov=app --cov-report=term
+pytest -o addopts= -q --cov=app --cov-report=term
 Pop-Location
 
 # 前端生产构建
 Push-Location .\frontend
-npm.cmd run build
+npm run build
 Pop-Location
 ```
 
 本机验证结果为 **18 个测试文件、152 项后端测试全部通过**，前端生产构建通过。全新数据库初始化创建 18 张表。测试通过率和语句覆盖率分开统计，覆盖率以本次命令输出为准。
 
-可在 `backend` 目录用虚拟环境的 Python 运行 [排程演示](backend/scripts/demo_plan.py) 或 [性能基准](backend/scripts/bench.py)。基准测试区分纯排程计算和离线接口耗时，结果受机器和数据规模影响。
+可在 `backend` 目录用同一 Python 环境运行 [排程演示](backend/scripts/demo_plan.py) 或 [性能基准](backend/scripts/bench.py)。基准测试区分纯排程计算和离线接口耗时，结果受机器和数据规模影响。
 
-### 可选配置
+### 登录密钥
 
-- 使用真实模型时，在本地 `backend/.env` 中设置 `LLM_MODE=openai`，填写 `LLM_API_KEY`、`LLM_BASE_URL` 和 `LLM_MODEL`，保留原数据库地址与随机生成的 `JWT_SECRET`，重启后在运行记录核对实际模式。在线请求可能向模型服务发送输入并产生费用。
-- 使用 MySQL 时，请先配置独立的数据库连接，并在确认目标库后手动初始化。首次安装脚本只自动初始化默认的本地 SQLite 库。切换连接不会自动迁移原有数据。
+首次使用时，可在终端运行 `python -c "import secrets; print(secrets.token_urlsafe(48))"` 生成随机值，填入本地 `backend/.env` 的 `JWT_SECRET`。已有配置请保留原密钥。分享项目时请排除本地 `.env`、数据库和密钥。
 
 ## 课程设计报告
 
