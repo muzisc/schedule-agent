@@ -1,0 +1,16 @@
+# 后端运行依赖（Python 3.11+）
+# 不锁版本：由 pip 选择与当前 Python 兼容的最新稳定版，避免在别人的机器上
+# 因镜像滞后、Python 版本不同而报“找不到满足条件的版本”。
+# 下载慢时可加镜像：pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+fastapi
+uvicorn[standard]
+python-multipart
+SQLAlchemy
+PyMySQL
+pydantic
+pydantic-settings
+PyJWT
+bcrypt
+apscheduler
+openai
+langgraph

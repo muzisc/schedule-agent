@@ -1,0 +1,5 @@
+# 开发/测试依赖（同样不锁版本）
+pytest
+pytest-cov
+httpx
+ruff

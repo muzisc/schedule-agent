@@ -1,0 +1,16 @@
+/* 全局基础样式：只放真正全局的东西，组件自己的样式写在组件里 */
+* {
+  box-sizing: border-box;
+}
+
+/* 表头不要太重，课设演示投影时更清楚 */
+.el-table {
+  --el-table-border-color: var(--app-border-soft);
+  --el-table-header-bg-color: var(--app-surface-soft);
+}
+
+.el-table th.el-table__cell {
+  background: var(--app-surface-soft) !important;
+  color: var(--app-text-secondary);
+  font-weight: 600;
+}
